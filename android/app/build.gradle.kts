@@ -7,7 +7,17 @@ plugins {
 android {
     namespace = "com.example.dsw60362"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    val defaultNdk = flutter.ndkVersion
+    val installedNdks = sdkDirectory.resolve("ndk")
+        .listFiles { file -> file.isDirectory && !file.name.startsWith(".") }
+        ?.map { it.name }
+        ?.sorted()
+        .orEmpty()
+    ndkVersion = if (installedNdks.contains(defaultNdk) || installedNdks.isEmpty()) {
+        defaultNdk
+    } else {
+        installedNdks.last()
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
