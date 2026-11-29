@@ -37,6 +37,18 @@ class DatabaseHelper {
             updated_at TEXT NOT NULL
           )
         ''');
+
+        final now = DateTime.now().toIso8601String();
+        await db.insert(_tableName, <String, Object?>{
+          'title': 'Prepare laboratory report',
+          'description': 'Include screenshots of Sign In, Sign Up and Home screens.',
+          'updated_at': now,
+        });
+        await db.insert(_tableName, <String, Object?>{
+          'title': 'Test SQLite CRUD operations',
+          'description': 'Verify creating, updating and deleting tasks on emulator.',
+          'updated_at': now,
+        });
       },
     );
     return db;
