@@ -104,13 +104,30 @@ class TaskTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Delete task',
-                  onPressed: onDelete,
-                  icon: const Icon(
-                    Icons.delete_outline_rounded,
-                    color: AppColors.error,
-                  ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    IconButton(
+                      tooltip: 'Edit task',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onTap,
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        color: AppColors.primaryDark,
+                        size: 20,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Delete task',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onDelete,
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: AppColors.error,
+                        size: 20,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

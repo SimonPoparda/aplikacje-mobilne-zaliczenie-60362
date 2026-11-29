@@ -18,6 +18,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final AuthPreferencesService _authPreferences = AuthPreferencesService();
+  final ScrollController _scrollController = ScrollController();
 
   List<TaskItem> _tasks = <TaskItem>[];
   String? _userEmail;
@@ -27,6 +28,12 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     unawaited(_loadInitialData());
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadInitialData() async {
@@ -89,6 +96,7 @@ class _HomeScreenState extends State<HomeScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.background,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -113,76 +121,120 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: <Widget>[
-          IconButton(
-            tooltip: 'Log out',
-            onPressed: _handleLogout,
-            icon: const Icon(
-              Icons.logout_rounded,
-              color: AppColors.primaryDark,
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: TextButton.icon(
+              onPressed: _handleLogout,
+              icon: const Icon(
+                Icons.logout_rounded,
+                color: AppColors.primaryDark,
+                size: 20,
+              ),
+              label: const Text(
+                'Logout',
+                style: TextStyle(
+                  color: AppColors.primaryDark,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppColors.primaryDark,
-        foregroundColor: AppColors.white,
-        onPressed: _openTaskForm,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text(
-          'New Task',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-      ),
       body: SafeArea(
-        child: _isLoading
-            ? const Center(
-                child: CircularProgressIndicator(color: AppColors.primaryDark),
-              )
-            : _tasks.isEmpty
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Icon(
-                        Icons.inbox_outlined,
-                        size: 56,
-                        color: AppColors.primaryButton.withValues(alpha: 0.8),
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'No tasks yet',
-                        style: TextStyle(
-                          color: AppColors.primaryDark,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Tap "New Task" below to create your first record.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: AppColors.hintText),
-                      ),
-                    ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: SizedBox(
+                height: 50,
+                child: ElevatedButton.icon(
+                  onPressed: _openTaskForm,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryButton,
+                    foregroundColor: AppColors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                  ),
+                  icon: const Icon(Icons.add_rounded, size: 22),
+                  label: const Text(
+                    'Add New Task',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-              )
-            : SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    for (final task in _tasks)
-                      TaskTile(
-                        task: task,
-                        onTap: () => _openTaskForm(task: task),
-                        onDelete: () => _deleteTask(task),
-                      ),
-                  ],
-                ),
               ),
+            ),
+            Expanded(
+              child: _isLoading
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primaryDark,
+                      ),
+                    )
+                  : _tasks.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Icon(
+                              Icons.inbox_outlined,
+                              size: 56,
+                              color: AppColors.primaryButton.withValues(
+                                alpha: 0.8,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            const Text(
+                              'No tasks yet',
+                              style: TextStyle(
+                                color: AppColors.primaryDark,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Tap "Add New Task" above to create your first record.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: AppColors.hintText),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : Scrollbar(
+                      controller: _scrollController,
+                      thumbVisibility: true,
+                      thickness: 6,
+                      radius: const Radius.circular(8),
+                      child: SingleChildScrollView(
+                        controller: _scrollController,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            for (final task in _tasks)
+                              TaskTile(
+                                task: task,
+                                onTap: () => _openTaskForm(task: task),
+                                onDelete: () => _deleteTask(task),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

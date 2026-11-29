@@ -34,6 +34,16 @@ class AuthPreferencesService {
     await prefs.setString(_registeredPasswordKey, password);
   }
 
+  Future<bool> isKnownEmail(String email) async {
+    final normalizedEmail = email.trim().toLowerCase();
+    if (normalizedEmail == AuthConstants.defaultEmail.toLowerCase()) {
+      return true;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final savedEmail = prefs.getString(_registeredEmailKey)?.toLowerCase();
+    return savedEmail != null && normalizedEmail == savedEmail;
+  }
+
   Future<bool> validateCredentials({
     required String email,
     required String password,

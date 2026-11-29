@@ -44,6 +44,14 @@ class _SignInScreenState extends State<SignInScreen> {
 
     final email = _emailController.text.trim();
     final password = _passwordController.text;
+    final emailExists = await _authPreferences.isKnownEmail(email);
+    if (!emailExists) {
+      setState(() {
+        _emailError = 'Invalid email';
+      });
+      return;
+    }
+
     final isValid = await _authPreferences.validateCredentials(
       email: email,
       password: password,
@@ -51,7 +59,7 @@ class _SignInScreenState extends State<SignInScreen> {
 
     if (!isValid) {
       setState(() {
-        _passwordError = 'Invalid email or password';
+        _passwordError = 'Invalid password';
       });
       return;
     }
