@@ -7,10 +7,12 @@ import 'package:material_ui/material_ui.dart';
 
 class TaskFormScreen extends StatefulWidget {
   const new({
+    required this.userEmail,
     super.key,
     this.initialTask,
   });
 
+  final String userEmail;
   final TaskItem? initialTask;
 
   @override
@@ -66,6 +68,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     final now = DateTime.now();
     if (_isEditing) {
       final updated = widget.initialTask!.copyWith(
+        userEmail: widget.userEmail,
         title: _titleController.text.trim(),
         description: _descriptionController.text.trim(),
         updatedAt: now,
@@ -73,6 +76,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       await DatabaseHelper.instance.updateTask(updated);
     } else {
       final created = TaskItem(
+        userEmail: widget.userEmail,
         title: _titleController.text.trim(),
         description: _descriptionController.text.trim(),
         updatedAt: now,
@@ -91,7 +95,10 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     if (id == null) {
       return;
     }
-    await DatabaseHelper.instance.deleteTask(id);
+    await DatabaseHelper.instance.deleteTask(
+      id: id,
+      userEmail: widget.userEmail,
+    );
     if (!mounted) {
       return;
     }

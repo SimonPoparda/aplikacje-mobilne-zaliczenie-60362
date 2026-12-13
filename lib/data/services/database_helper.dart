@@ -1,4 +1,6 @@
+import 'package:dsw60362/core/constants/auth_constants.dart';
 import 'package:dsw60362/data/models/task_item.dart';
+import 'package:dsw60362/data/services/auth_preferences_service.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -8,7 +10,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const String _databaseName = 'dsw60362_tasks.db';
-  static const int _databaseVersion = 2;
+  static const int _databaseVersion = 3;
   static const String _tableName = 'tasks';
 
   static const List<(String, String)> _initialSeedTasks = <(String, String)>[
@@ -57,6 +59,9 @@ class DatabaseHelper {
   }
 
   Future<void> _seedTasks(Database db) async {
+    final defaultEmail = AuthPreferencesService.normalizeEmail(
+      AuthConstants.defaultEmail,
+    );
     final baseTime = DateTime.now();
     for (var i = 0; i < _initialSeedTasks.length; i++) {
       final entry = _initialSeedTasks[i];
@@ -64,6 +69,7 @@ class DatabaseHelper {
           .subtract(Duration(minutes: i * 5))
           .toIso8601String();
       await db.insert(_tableName, <String, Object?>{
+        'user_email': defaultEmail,
         'title': entry.$1,
         'description': entry.$2,
         'updated_at': timestamp,
@@ -74,6 +80,9 @@ class DatabaseHelper {
   Future<Database> _initDatabase() async {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, _databaseName);
+    final defaultEmail = AuthPreferencesService.normalizeEmail(
+      AuthConstants.defaultEmail,
+    );
 
     final db = await openDatabase(
       path,
@@ -82,14 +91,28 @@ class DatabaseHelper {
         await db.execute('''
           CREATE TABLE $_tableName (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_email TEXT NOT NULL,
             title TEXT NOT NULL,
             description TEXT NOT NULL,
             updated_at TEXT NOT NULL
           )
         ''');
+        await db.execute('''
+          CREATE INDEX idx_tasks_user_email ON $_tableName (user_email)
+        ''');
         await _seedTasks(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 3) {
+          await db.execute('''
+            ALTER TABLE $_tableName
+            ADD COLUMN user_email TEXT NOT NULL DEFAULT '$defaultEmail'
+          ''');
+          await db.execute('''
+            CREATE INDEX IF NOT EXISTS idx_tasks_user_email
+            ON $_tableName (user_email)
+          ''');
+        }
         if (oldVersion < 2) {
           final existing = await db.query(_tableName);
           if (existing.length <= 2) {
@@ -103,41 +126,54 @@ class DatabaseHelper {
   }
 
   Future<int> insertTask(TaskItem task) async {
+    final normalizedEmail = AuthPreferencesService.normalizeEmail(
+      task.userEmail,
+    );
     final db = await database;
     final id = await db.insert(
       _tableName,
-      task.toMap(),
+      task.copyWith(userEmail: normalizedEmail).toMap(),
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
     return id;
   }
 
-  Future<List<TaskItem>> getTasks() async {
+  Future<List<TaskItem>> getTasks({required String userEmail}) async {
+    final normalizedEmail = AuthPreferencesService.normalizeEmail(userEmail);
     final db = await database;
     final maps = await db.query(
       _tableName,
+      where: 'user_email = ?',
+      whereArgs: <Object?>[normalizedEmail],
       orderBy: 'updated_at DESC',
     );
     return maps.map(TaskItem.fromMap).toList();
   }
 
   Future<int> updateTask(TaskItem task) async {
+    final normalizedEmail = AuthPreferencesService.normalizeEmail(
+      task.userEmail,
+    );
     final db = await database;
     final count = await db.update(
       _tableName,
-      task.toMap(),
-      where: 'id = ?',
-      whereArgs: <Object?>[task.id],
+      task.copyWith(userEmail: normalizedEmail).toMap(),
+      where: 'id = ? AND user_email = ?',
+      whereArgs: <Object?>[task.id, normalizedEmail],
     );
     return count;
   }
 
-  Future<int> deleteTask(int id) async {
+  Future<int> deleteTask({
+    required int id,
+    required String userEmail,
+  }) async {
+    final normalizedEmail = AuthPreferencesService.normalizeEmail(userEmail);
     final db = await database;
     final count = await db.delete(
       _tableName,
-      where: 'id = ?',
-      whereArgs: <Object?>[id],
+      where: 'id = ? AND user_email = ?',
+      whereArgs: <Object?>[id, normalizedEmail],
     );
     return count;
   }

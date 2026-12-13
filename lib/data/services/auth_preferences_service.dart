@@ -1,11 +1,45 @@
+import 'dart:convert';
+
 import 'package:dsw60362/core/constants/auth_constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AuthPreferencesService {
   static const String _isLoggedInKey = 'is_logged_in';
   static const String _userEmailKey = 'user_email';
-  static const String _registeredEmailKey = 'registered_email';
-  static const String _registeredPasswordKey = 'registered_password';
+  static const String _registeredUsersKey = 'registered_users';
+  static const String _legacyRegisteredEmailKey = 'registered_email';
+  static const String _legacyRegisteredPasswordKey = 'registered_password';
+
+  static String normalizeEmail(String email) => email.trim().toLowerCase();
+
+  Future<Map<String, String>> _loadRegisteredUsers(
+    SharedPreferences prefs,
+  ) async {
+    final users = <String, String>{};
+
+    final legacyEmail = prefs.getString(_legacyRegisteredEmailKey);
+    final legacyPassword = prefs.getString(_legacyRegisteredPasswordKey);
+    if (legacyEmail != null &&
+        legacyEmail.trim().isNotEmpty &&
+        legacyPassword != null) {
+      users[normalizeEmail(legacyEmail)] = legacyPassword;
+    }
+
+    final rawJson = prefs.getString(_registeredUsersKey);
+    if (rawJson != null && rawJson.isNotEmpty) {
+      final decoded = jsonDecode(rawJson);
+      if (decoded is Map<String, Object?>) {
+        for (final entry in decoded.entries) {
+          final value = entry.value;
+          if (value is String) {
+            users[normalizeEmail(entry.key)] = value;
+          }
+        }
+      }
+    }
+
+    return users;
+  }
 
   Future<bool> isLoggedIn() async {
     final prefs = await SharedPreferences.getInstance();
@@ -21,7 +55,7 @@ class AuthPreferencesService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_isLoggedInKey, value);
     if (email != null) {
-      await prefs.setString(_userEmailKey, email);
+      await prefs.setString(_userEmailKey, email.trim());
     }
   }
 
@@ -30,38 +64,36 @@ class AuthPreferencesService {
     required String password,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_registeredEmailKey, email.trim());
-    await prefs.setString(_registeredPasswordKey, password);
+    final users = await _loadRegisteredUsers(prefs);
+    users[normalizeEmail(email)] = password;
+    await prefs.setString(_registeredUsersKey, jsonEncode(users));
   }
 
   Future<bool> isKnownEmail(String email) async {
-    final normalizedEmail = email.trim().toLowerCase();
-    if (normalizedEmail == AuthConstants.defaultEmail.toLowerCase()) {
+    final normalizedEmail = normalizeEmail(email);
+    if (normalizedEmail == normalizeEmail(AuthConstants.defaultEmail)) {
       return true;
     }
     final prefs = await SharedPreferences.getInstance();
-    final savedEmail = prefs.getString(_registeredEmailKey)?.toLowerCase();
-    return savedEmail != null && normalizedEmail == savedEmail;
+    final users = await _loadRegisteredUsers(prefs);
+    return users.containsKey(normalizedEmail);
   }
 
   Future<bool> validateCredentials({
     required String email,
     required String password,
   }) async {
-    final normalizedEmail = email.trim().toLowerCase();
-    if (normalizedEmail == AuthConstants.defaultEmail.toLowerCase() &&
-        password == AuthConstants.defaultPassword) {
-      return true;
+    final normalizedEmail = normalizeEmail(email);
+    final prefs = await SharedPreferences.getInstance();
+    final users = await _loadRegisteredUsers(prefs);
+
+    final registeredPassword = users[normalizedEmail];
+    if (registeredPassword != null) {
+      return registeredPassword == password;
     }
 
-    final prefs = await SharedPreferences.getInstance();
-    final savedEmail = prefs.getString(_registeredEmailKey)?.toLowerCase();
-    final savedPassword = prefs.getString(_registeredPasswordKey);
-
-    return savedEmail != null &&
-        savedPassword != null &&
-        normalizedEmail == savedEmail &&
-        password == savedPassword;
+    return normalizedEmail == normalizeEmail(AuthConstants.defaultEmail) &&
+        password == AuthConstants.defaultPassword;
   }
 
   Future<void> logout() async {

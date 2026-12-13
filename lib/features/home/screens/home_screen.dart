@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dsw60362/core/constants/app_colors.dart';
 import 'package:dsw60362/core/constants/app_routes.dart';
+import 'package:dsw60362/core/constants/auth_constants.dart';
 import 'package:dsw60362/data/models/task_item.dart';
 import 'package:dsw60362/data/services/auth_preferences_service.dart';
 import 'package:dsw60362/data/services/database_helper.dart';
@@ -37,20 +38,29 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadInitialData() async {
-    final email = await _authPreferences.getLoggedInEmail();
-    final tasks = await DatabaseHelper.instance.getTasks();
+    final savedEmail = await _authPreferences.getLoggedInEmail();
+    final activeEmail = (savedEmail != null && savedEmail.trim().isNotEmpty)
+        ? savedEmail.trim()
+        : AuthConstants.defaultEmail;
+    final tasks = await DatabaseHelper.instance.getTasks(
+      userEmail: activeEmail,
+    );
     if (!mounted) {
       return;
     }
     setState(() {
-      _userEmail = email;
+      _userEmail = activeEmail;
       _tasks = tasks;
       _isLoading = false;
     });
   }
 
   Future<void> _refreshTasks() async {
-    final tasks = await DatabaseHelper.instance.getTasks();
+    final email = _userEmail;
+    if (email == null) {
+      return;
+    }
+    final tasks = await DatabaseHelper.instance.getTasks(userEmail: email);
     if (!mounted) {
       return;
     }
@@ -60,9 +70,16 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openTaskForm({TaskItem? task}) async {
+    final email = _userEmail;
+    if (email == null) {
+      return;
+    }
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
-        builder: (_) => TaskFormScreen(initialTask: task),
+        builder: (_) => TaskFormScreen(
+          userEmail: email,
+          initialTask: task,
+        ),
       ),
     );
     if (changed ?? false) {
@@ -72,10 +89,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _deleteTask(TaskItem task) async {
     final id = task.id;
-    if (id == null) {
+    final email = _userEmail;
+    if (id == null || email == null) {
       return;
     }
-    await DatabaseHelper.instance.deleteTask(id);
+    await DatabaseHelper.instance.deleteTask(id: id, userEmail: email);
     await _refreshTasks();
   }
 
@@ -150,7 +168,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: SizedBox(
                 height: 50,
                 child: ElevatedButton.icon(
-                  onPressed: _openTaskForm,
+                  onPressed: _isLoading ? null : _openTaskForm,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryButton,
                     foregroundColor: AppColors.white,
